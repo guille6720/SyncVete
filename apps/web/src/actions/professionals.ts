@@ -357,7 +357,7 @@ export async function getProfessional(id: string): Promise<Professional | null> 
 
 export async function getProfessionalForCurrentUser(): Promise<Professional | null> {
   const session = await getSessionContext();
-  if (!session?.userId) return null;
+  if (!session?.userId || session.kind !== 'staff') return null;
 
   const hasFeature = await canUseFeature({
     organizationId: session.organizationId,
@@ -369,10 +369,11 @@ export async function getProfessionalForCurrentUser(): Promise<Professional | nu
   const { data, error } = await supabase
     .from('professionals')
     .select('*')
+    .eq('organization_id', session.organizationId)
     .eq('user_id', session.userId)
     .is('deleted_at', null)
     .eq('is_active', true)
-    .maybeSingle();
+    .limit(2);
   if (error) {
     // Schema not migrated yet — treat as no linked professional (do not crash clinic shell).
     if (/schema cache|does not exist|Could not find the (table|function)/i.test(error.message)) {
@@ -380,12 +381,27 @@ export async function getProfessionalForCurrentUser(): Promise<Professional | nu
     }
     throw error;
   }
-  return data ? mapProfessional(data as Record<string, unknown>) : null;
+  // Ambiguous links must not break the clinic shell or identify the wrong
+  // professional for personal settlement authorization. Keep both records;
+  // a clinic administrator can reconcile their links independently.
+  if (!data || data.length !== 1) {
+    if (data && data.length > 1) {
+      console.warn('[professionals] ambiguous active professional link');
+    }
+    return null;
+  }
+  return mapProfessional(data[0] as Record<string, unknown>);
 }
 
 export async function hasLinkedProfessionalProfile(): Promise<boolean> {
-  const professional = await getProfessionalForCurrentUser();
-  return professional != null;
+  try {
+    return (await getProfessionalForCurrentUser()) != null;
+  } catch (error) {
+    // This is an optional navigation item, not an authorization grant.
+    // Personal settlement actions still perform their own strict checks.
+    console.error('[professionals] linked profile navigation unavailable', error);
+    return false;
+  }
 }
 
 export async function listProfessionalBranches(
