@@ -4,6 +4,7 @@ import {
   isAddonKey,
   type CommercialPlanKey,
 } from '../constants/features';
+import { repairMojibake } from './text-encoding';
 
 export const BILLING_PROVIDERS = ['stripe', 'mercadopago'] as const;
 export type BillingProvider = (typeof BILLING_PROVIDERS)[number];
@@ -76,7 +77,9 @@ function asCta(value: unknown): PublicPlanCta {
 
 function asHighlights(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
-  return value.filter((item): item is string => typeof item === 'string' && item.trim() !== '');
+  return value
+    .filter((item): item is string => typeof item === 'string' && item.trim() !== '')
+    .map(repairMojibake);
 }
 
 export function parsePlanPricing(raw: unknown): PlanPricing {

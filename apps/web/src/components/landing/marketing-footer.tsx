@@ -1,8 +1,17 @@
 import Link from 'next/link';
 import { APP_NAME } from '@sincvete/shared';
 import { BrandLogo } from '@/components/brand/syncvete-logo';
+import {
+  SUPPORT_MESSAGE,
+  emailContactHref,
+  formatWhatsappNumber,
+  getContactChannels,
+  whatsappContactHref,
+} from '@/lib/contact';
 
 export function MarketingFooter() {
+  const contact = getContactChannels();
+  const hasContact = Boolean(contact.email || contact.whatsappNumber);
   return (
     <footer className="border-t border-white/10 bg-[var(--land-ink)] text-white">
       <div className="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-14 sm:px-6 md:flex-row md:justify-between">
@@ -14,7 +23,7 @@ export function MarketingFooter() {
           </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-10 sm:grid-cols-3">
+        <div className={hasContact ? 'grid grid-cols-2 gap-10 sm:grid-cols-4' : 'grid grid-cols-2 gap-10 sm:grid-cols-3'}>
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-white/40">
               Producto
@@ -59,6 +68,37 @@ export function MarketingFooter() {
               </li>
             </ul>
           </div>
+          {hasContact ? (
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-white/40">
+                Contacto
+              </p>
+              <ul className="mt-3 space-y-2 text-sm text-white/70">
+                {contact.whatsappNumber ? (
+                  <li>
+                    <a
+                      href={whatsappContactHref(contact.whatsappNumber, SUPPORT_MESSAGE)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hover:text-white"
+                    >
+                      WhatsApp {formatWhatsappNumber(contact.whatsappNumber)}
+                    </a>
+                  </li>
+                ) : null}
+                {contact.email ? (
+                  <li>
+                    <a
+                      href={emailContactHref(contact.email, 'Consulta SyncVete')}
+                      className="break-all hover:text-white"
+                    >
+                      {contact.email}
+                    </a>
+                  </li>
+                ) : null}
+              </ul>
+            </div>
+          ) : null}
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-white/40">
               Legal

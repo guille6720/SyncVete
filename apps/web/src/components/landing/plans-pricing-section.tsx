@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { salesContactHref } from '@/lib/contact';
 import {
   FALLBACK_PUBLIC_PLANS,
   formatArsAmount,
@@ -13,6 +14,7 @@ export function PlansPricingSection({
 }: {
   plans?: PublicPlanCatalogItem[];
 }) {
+  const salesHref = salesContactHref();
   return (
     <section id="planes" className="scroll-mt-24 border-t border-[var(--land-line)] bg-[var(--land-surface)] py-20 md:py-28">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
@@ -119,9 +121,15 @@ export function PlansPricingSection({
                   )}
                   asChild
                 >
-                  <Link href="/register">
-                    {plan.pricing.cta === 'contact' ? 'Hablar con ventas' : 'Empezar 10 días gratis'}
-                  </Link>
+                  {plan.pricing.cta === 'contact' && salesHref ? (
+                    <a href={salesHref} target="_blank" rel="noopener noreferrer">
+                      Hablar con ventas
+                    </a>
+                  ) : (
+                    <Link href="/register">
+                      {plan.pricing.cta === 'contact' ? 'Crear clínica y consultar' : 'Empezar 10 días gratis'}
+                    </Link>
+                  )}
                 </Button>
               </div>
             );

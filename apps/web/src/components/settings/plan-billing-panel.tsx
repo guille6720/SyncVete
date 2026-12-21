@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { PLAN_BILLING_HREF, canCheckoutPlan, formatArsAmount, formatBillingEventLabel, formatMeteredUsage, isQuotaNearLimit, canCheckoutAddonOffer, resolveClinicCheckoutReturn, shouldStripClinicCheckoutQuery, type ClinicCheckoutReturnState } from '@sincvete/shared';
 import { usePendingAction } from '@/lib/hooks/use-pending-action';
+import { salesContactHref } from '@/lib/contact';
 
 function statusLabel(status: PlanBillingState['current']['status']) {
   if (status === 'trialing') return 'Trial';
@@ -34,6 +35,7 @@ export function PlanBillingPanel({
   state: PlanBillingState;
   checkoutBanner?: string | null;
 }) {
+  const salesHref = salesContactHref();
   const [message, setMessage] = useState<string | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [pending, run] = usePendingAction();
@@ -407,7 +409,15 @@ export function PlanBillingPanel({
                 </ul>
                 {seatBlock ? <p className="text-amber-700 dark:text-amber-300">{seatBlock}</p> : null}
                 {plan.pricing.cta === 'contact' || !canCheckoutPlan(plan.pricing) ? (
-                  <p className="text-muted-foreground">Escribinos para Enterprise.</p>
+                  salesHref ? (
+                    <Button type="button" size="sm" variant="outline" asChild>
+                      <a href={salesHref} target="_blank" rel="noopener noreferrer">
+                        Hablar con ventas
+                      </a>
+                    </Button>
+                  ) : (
+                    <p className="text-muted-foreground">Escribinos para Enterprise.</p>
+                  )
                 ) : (
                   <div className="flex flex-wrap gap-2">
                     <Button

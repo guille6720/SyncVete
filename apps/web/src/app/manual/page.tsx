@@ -3,6 +3,7 @@ import { MANUAL_CSS } from '@/components/manual/manual-css';
 import { MANUAL_DOWNLOAD_HREF, MANUAL_FILENAME, MANUAL_PDF_HREF } from '@/components/manual/manual-constants';
 import { PrintManualButton } from '@/components/manual/print-manual-button';
 import { UserManual } from '@/components/manual/user-manual';
+import { supportContactHref } from '@/lib/contact';
 
 export const metadata: Metadata = {
   title: 'Manual de uso',
@@ -10,6 +11,7 @@ export const metadata: Metadata = {
 };
 
 export default function ManualPage() {
+  const supportHref = supportContactHref();
   return (
     <>
       <style>{MANUAL_CSS}</style>
@@ -23,6 +25,11 @@ export default function ManualPage() {
               Descargar HTML
             </a>
             <PrintManualButton />
+            {supportHref ? (
+              <a href={supportHref} target="_blank" rel="noopener noreferrer">
+                Contactar soporte
+              </a>
+            ) : null}
           </div>
         }
       />
