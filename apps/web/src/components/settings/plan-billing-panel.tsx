@@ -89,7 +89,11 @@ export function PlanBillingPanel({
     if (!result) return;
     if (result.success) {
       setConfirmCancel(false);
-      setMessage('Plan cancelado. Podés elegir otro cuando quieras.');
+      setMessage(
+        state.current.endsAt && state.current.status !== 'trialing'
+          ? `Plan cancelado. Seguís teniendo acceso hasta el ${new Date(state.current.endsAt).toLocaleDateString('es-AR')}.`
+          : 'Plan cancelado. Podés elegir otro cuando quieras.'
+      );
       router.refresh();
       return;
     }
@@ -206,9 +210,13 @@ export function PlanBillingPanel({
                 state.current.endingSoon ? 'text-amber-700 dark:text-amber-300' : 'text-muted-foreground'
               }
             >
-              {state.current.autoRenew ? 'Próximo débito automático cerca del ' : 'Vigente hasta '}
+              {state.current.cancelAtPeriodEnd
+                ? 'Cancelado · acceso hasta el '
+                : state.current.autoRenew
+                  ? 'Próximo débito automático cerca del '
+                  : 'Vigente hasta '}
               {new Date(state.current.endsAt).toLocaleDateString('es-AR')}
-              {state.current.endingSoon && !state.current.autoRenew
+              {state.current.endingSoon && !state.current.autoRenew && !state.current.cancelAtPeriodEnd
                 ? ' · vence pronto, renovalo para no perderlo'
                 : ''}
             </span>
@@ -373,7 +381,7 @@ export function PlanBillingPanel({
       {state.configured && state.recurringCheckout ? (
         <p className="text-sm text-muted-foreground">
           Los planes se pagan con débito automático de Mercado Pago (mensual o anual). Podés cancelarlo
-          cuando quieras desde esta pantalla.
+          cuando quieras desde esta pantalla y seguís usando el plan hasta el fin del período pago.
         </p>
       ) : null}
 
@@ -480,8 +488,10 @@ export function PlanBillingPanel({
           <CardHeader>
             <CardTitle>Cancelar plan</CardTitle>
             <CardDescription>
-              El acceso se corta al cancelar. Los datos de la clínica no se borran. Legacy no se cancela
-              desde acá.
+              {state.current.status === 'trialing'
+                ? 'El trial termina al cancelar.'
+                : 'Se corta el débito automático y mantenés el acceso hasta el fin del período pago.'}{' '}
+              Los datos de la clínica no se borran. Legacy no se cancela desde acá.
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap items-center gap-2">
@@ -494,7 +504,7 @@ export function PlanBillingPanel({
                   disabled={pending}
                   onClick={() => void cancelPlan()}
                 >
-                  Sí, cancelar ahora
+                  Sí, cancelar plan
                 </Button>
                 <Button
                   type="button"

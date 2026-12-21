@@ -145,6 +145,8 @@ export type PlanBillingState = {
     canRenew: boolean;
     /** Paid by a Mercado Pago subscription with automatic debit. */
     autoRenew: boolean;
+    /** Cancelled by the clinic: access stays until endsAt, then the plan expires. */
+    cancelAtPeriodEnd: boolean;
   };
   hasStripeCustomer: boolean;
   canCancel: boolean;
@@ -197,7 +199,9 @@ export async function getPlanBillingState(): Promise<PlanBillingState> {
     endsAt: subRes.data?.ends_at ?? null,
   });
   const subMetadata = subRes.data?.metadata as Record<string, unknown> | null | undefined;
+  const cancelAtPeriodEnd = subMetadata?.cancel_at_period_end === true;
   const autoRenew =
+    !cancelAtPeriodEnd &&
     typeof subMetadata?.mercadopago_preapproval_id === 'string' &&
     Boolean(subMetadata.mercadopago_preapproval_id);
   const owned = new Map(
@@ -243,12 +247,15 @@ export async function getPlanBillingState(): Promise<PlanBillingState> {
           endsAt: subRes.data?.ends_at ?? null,
         }),
       autoRenew,
+      cancelAtPeriodEnd,
     },
     hasStripeCustomer: customerRes.data?.provider === 'stripe',
-    canCancel: canCancelOwnSubscription({
-      planKey: planRow?.key ?? null,
-      status,
-    }),
+    canCancel:
+      !cancelAtPeriodEnd &&
+      canCancelOwnSubscription({
+        planKey: planRow?.key ?? null,
+        status,
+      }),
     plans,
     usage,
     seats,

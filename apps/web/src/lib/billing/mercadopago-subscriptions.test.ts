@@ -5,6 +5,7 @@ const apply = vi.hoisted(() => ({
   applyPaidPlan: vi.fn(),
   attachMercadoPagoPreapproval: vi.fn(),
   attachPaidGrantProviderIds: vi.fn(),
+  cancelPlanAtPeriodEnd: vi.fn(),
   extendPaidPlanPeriod: vi.fn(),
   findOrganizationIdByStripeCustomer: vi.fn(),
   finishBillingEvent: vi.fn(),
@@ -96,14 +97,16 @@ describe('dispatchMercadoPagoPreapproval', () => {
       preapproval: preapproval({ id: 'pre_old', status: 'cancelled' }),
     });
     expect(apply.setPaidSubscriptionStatus).not.toHaveBeenCalled();
+    expect(apply.cancelPlanAtPeriodEnd).not.toHaveBeenCalled();
   });
 
-  it('cancels the plan when the current subscription is cancelled', async () => {
+  it('keeps the paid period when the current subscription is cancelled', async () => {
     apply.getCurrentMercadoPagoPreapprovalId.mockResolvedValue('pre_new');
     await dispatchMercadoPagoPreapproval({ preapproval: preapproval({ status: 'cancelled' }) });
-    expect(apply.setPaidSubscriptionStatus).toHaveBeenCalledWith(
-      expect.objectContaining({ organizationId: ORG, status: 'cancelled' })
+    expect(apply.cancelPlanAtPeriodEnd).toHaveBeenCalledWith(
+      expect.objectContaining({ organizationId: ORG, provider: 'mercadopago' })
     );
+    expect(apply.setPaidSubscriptionStatus).not.toHaveBeenCalled();
   });
 
   it('ignores preapprovals not created by SyncVete', async () => {

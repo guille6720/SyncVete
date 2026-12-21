@@ -17,6 +17,7 @@ import {
   applyPaidPlan,
   attachMercadoPagoPreapproval,
   attachPaidGrantProviderIds,
+  cancelPlanAtPeriodEnd,
   extendPaidPlanPeriod,
   findOrganizationIdByStripeCustomer,
   finishBillingEvent,
@@ -526,9 +527,8 @@ export async function dispatchMercadoPagoPreapproval(params: {
       externalId: preapproval.id,
     });
   } else if (status === 'cancelled') {
-    await setPaidSubscriptionStatus({
+    await cancelPlanAtPeriodEnd({
       organizationId: ref.organizationId,
-      status: 'cancelled',
       provider: 'mercadopago',
       externalId: preapproval.id,
     });

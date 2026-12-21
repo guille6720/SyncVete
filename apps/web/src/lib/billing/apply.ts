@@ -9,8 +9,7 @@ import {
 import type { Json } from '@sincvete/db';
 import { createServiceClient } from '@/lib/supabase/server';
 
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function assertOrgId(organizationId: string) {
   if (!UUID_RE.test(organizationId)) {
@@ -351,4 +350,57 @@ export async function getCurrentMercadoPagoPreapprovalId(
   const metadata = data?.metadata as Record<string, unknown> | null | undefined;
   const id = metadata?.mercadopago_preapproval_id;
   return typeof id === 'string' && id ? id : null;
+}
+
+/**
+ * The provider stopped the automatic debit (clinic cancelled in Mercado Pago, or we did):
+ * keep the plan until the paid period ends, or cancel now if nothing is left to use.
+ */
+export async function cancelPlanAtPeriodEnd(params: {
+  organizationId: string;
+  provider: BillingProvider;
+  externalId: string;
+}): Promise<void> {
+  assertOrgId(params.organizationId);
+  const service = await createServiceClient();
+  const { data, error } = await service
+    .from('organization_subscriptions')
+    .select('id, ends_at, metadata')
+    .eq('organization_id', params.organizationId)
+    .in('status', ['active', 'past_due'])
+    .is('cancelled_at', null)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) return;
+
+  const endsAt = data.ends_at ? new Date(data.ends_at).getTime() : NaN;
+  if (!Number.isFinite(endsAt) || endsAt <= Date.now()) {
+    await setPaidSubscriptionStatus({
+      organizationId: params.organizationId,
+      status: 'cancelled',
+      provider: params.provider,
+      externalId: params.externalId,
+    });
+    return;
+  }
+
+  const metadata =
+    data.metadata && typeof data.metadata === 'object' && !Array.isArray(data.metadata)
+      ? (data.metadata as Record<string, unknown>)
+      : {};
+  if (metadata.cancel_at_period_end === true) return;
+  const { error: updateError } = await service
+    .from('organization_subscriptions')
+    .update({
+      metadata: {
+        ...metadata,
+        cancel_at_period_end: true,
+        cancel_requested_at: new Date().toISOString(),
+        status_source: `${params.provider}_cancel_at_period_end`,
+      },
+    })
+    .eq('id', data.id);
+  if (updateError) throw new Error(updateError.message);
 }
