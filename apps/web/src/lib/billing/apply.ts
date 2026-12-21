@@ -296,3 +296,59 @@ export async function setPaidSubscriptionStatus(params: {
   });
   if (error) throw new Error(error.message);
 }
+
+/** Remembers which Mercado Pago preapproval pays the organization's current plan. */
+export async function attachMercadoPagoPreapproval(params: {
+  organizationId: string;
+  preapprovalId: string;
+}): Promise<void> {
+  assertOrgId(params.organizationId);
+  const service = await createServiceClient();
+  const { data, error } = await service
+    .from('organization_subscriptions')
+    .select('id, metadata')
+    .eq('organization_id', params.organizationId)
+    .in('status', ['active', 'past_due'])
+    .is('cancelled_at', null)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) return;
+  const metadata =
+    data.metadata && typeof data.metadata === 'object' && !Array.isArray(data.metadata)
+      ? (data.metadata as Record<string, unknown>)
+      : {};
+  const { error: updateError } = await service
+    .from('organization_subscriptions')
+    .update({
+      metadata: {
+        ...metadata,
+        mercadopago_preapproval_id: params.preapprovalId,
+        billing_mode: 'recurring',
+      },
+    })
+    .eq('id', data.id);
+  if (updateError) throw new Error(updateError.message);
+}
+
+/** Preapproval id that pays the current plan, or null for one-time / non-Mercado Pago plans. */
+export async function getCurrentMercadoPagoPreapprovalId(
+  organizationId: string
+): Promise<string | null> {
+  assertOrgId(organizationId);
+  const service = await createServiceClient();
+  const { data, error } = await service
+    .from('organization_subscriptions')
+    .select('metadata')
+    .eq('organization_id', organizationId)
+    .in('status', ['active', 'past_due'])
+    .is('cancelled_at', null)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  const metadata = data?.metadata as Record<string, unknown> | null | undefined;
+  const id = metadata?.mercadopago_preapproval_id;
+  return typeof id === 'string' && id ? id : null;
+}

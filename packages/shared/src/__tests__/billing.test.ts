@@ -63,9 +63,7 @@ describe('plan pricing catalog', () => {
       planKey: COMMERCIAL_PLAN_KEYS.PRO,
       interval: 'annual',
     });
-    expect(
-      parseCheckoutReference(`org:${COMMERCIAL_PLAN_KEYS.LEGACY}:monthly`)
-    ).toBeNull();
+    expect(parseCheckoutReference(`org:${COMMERCIAL_PLAN_KEYS.LEGACY}:monthly`)).toBeNull();
   });
 
   it('encodes add-on checkout refs without colliding with plan refs', () => {
@@ -81,9 +79,7 @@ describe('plan pricing catalog', () => {
       interval: 'monthly',
     });
     expect(
-      parseAddonCheckoutReference(
-        '11111111-1111-1111-1111-111111111111:pro:monthly'
-      )
+      parseAddonCheckoutReference('11111111-1111-1111-1111-111111111111:pro:monthly')
     ).toBeNull();
   });
 
@@ -168,8 +164,7 @@ describe('plan pricing catalog', () => {
     expect(
       checkoutTargetFromBillingPayload({
         provider: 'mercadopago',
-        mercadoPagoExternalReference:
-          '11111111-1111-1111-1111-111111111111:addon:addon.ai:monthly',
+        mercadoPagoExternalReference: '11111111-1111-1111-1111-111111111111:addon:addon.ai:monthly',
       })
     ).toMatchObject({ kind: 'addon', targetKey: 'addon.ai' });
   });
@@ -209,10 +204,20 @@ describe('plan pricing catalog', () => {
     expect(isFullProviderRefund({ eventType: 'charge.dispute.closed', status: 'lost' })).toBe(true);
     expect(isFullProviderRefund({ eventType: 'charge.dispute.closed', status: 'won' })).toBe(false);
     expect(
-      isFullProviderRefund({ eventType: 'charge.refunded', refunded: true, amount: 39900, amountRefunded: 39900 })
+      isFullProviderRefund({
+        eventType: 'charge.refunded',
+        refunded: true,
+        amount: 39900,
+        amountRefunded: 39900,
+      })
     ).toBe(true);
     expect(
-      isFullProviderRefund({ eventType: 'charge.refunded', refunded: false, amount: 39900, amountRefunded: 1000 })
+      isFullProviderRefund({
+        eventType: 'charge.refunded',
+        refunded: false,
+        amount: 39900,
+        amountRefunded: 1000,
+      })
     ).toBe(false);
     expect(isFullProviderRefund({ eventType: 'charge.refunded' })).toBe(false);
   });
@@ -244,5 +249,31 @@ describe('plan pricing catalog', () => {
         reference: '11111111-1111-1111-1111-111111111111:addon:addon.ai:monthly',
       })
     ).toMatchObject({ kind: 'addon', targetKey: 'addon.ai' });
+  });
+});
+
+describe('recurring checkout reference', () => {
+  it('round-trips and is never read as a one-time checkout', async () => {
+    const {
+      encodeRecurringCheckoutReference,
+      parseRecurringCheckoutReference,
+      parseCheckoutReference,
+      parseAddonCheckoutReference,
+    } = await import('../index');
+    const ref = encodeRecurringCheckoutReference({
+      organizationId: '11111111-1111-4111-8111-111111111111',
+      planKey: 'pro',
+      interval: 'annual',
+    });
+    expect(parseRecurringCheckoutReference(ref)).toEqual({
+      organizationId: '11111111-1111-4111-8111-111111111111',
+      planKey: 'pro',
+      interval: 'annual',
+    });
+    expect(parseCheckoutReference(ref)).toBeNull();
+    expect(parseAddonCheckoutReference(ref)).toBeNull();
+    expect(
+      parseRecurringCheckoutReference('11111111-1111-4111-8111-111111111111:pro:monthly')
+    ).toBeNull();
   });
 });

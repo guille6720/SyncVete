@@ -145,6 +145,24 @@ export function parseCheckoutReference(raw: string | null | undefined): {
   return { organizationId, planKey, interval: resolvedInterval };
 }
 
+/** Reference for Mercado Pago recurring subscriptions (preapproval). Never parsed as a one-time checkout. */
+export function encodeRecurringCheckoutReference(params: {
+  organizationId: string;
+  planKey: string;
+  interval: BillingInterval;
+}): string {
+  return `${encodeCheckoutReference(params)}:recurring`;
+}
+
+export function parseRecurringCheckoutReference(raw: string | null | undefined): {
+  organizationId: string;
+  planKey: string;
+  interval: BillingInterval;
+} | null {
+  if (!raw || !raw.endsWith(':recurring')) return null;
+  return parseCheckoutReference(raw.slice(0, -':recurring'.length));
+}
+
 export function encodeAddonCheckoutReference(params: {
   organizationId: string;
   addonKey: string;

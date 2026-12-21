@@ -28,6 +28,8 @@ export {
   parseCheckoutReference,
   encodeAddonCheckoutReference,
   parseAddonCheckoutReference,
+  encodeRecurringCheckoutReference,
+  parseRecurringCheckoutReference,
   isBillingProvider,
 } from './pricing';
 

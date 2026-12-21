@@ -34,7 +34,13 @@ import { PermissionError, requirePermission } from '@/lib/permissions';
 import { createServerClient } from '@/lib/supabase/server';
 import { billingConfigured, resolveBillingProvider } from '@/lib/billing/crypto';
 import { listPublicAddonsCatalog, listPublicPlanSeatLimits, listPublicPlansCatalog } from '@/lib/billing/catalog';
-import { createMercadoPagoCheckoutUrl } from '@/lib/billing/mercadopago';
+import {
+  cancelMercadoPagoPreapproval,
+  createMercadoPagoCheckoutUrl,
+  createMercadoPagoPreapprovalUrl,
+  mercadoPagoRecurringEnabled,
+} from '@/lib/billing/mercadopago';
+import { getCurrentMercadoPagoPreapprovalId } from '@/lib/billing/apply';
 import { createStripeBillingPortalUrl, createStripeCheckoutUrl } from '@/lib/billing/stripe';
 import { getMeteredUsageMeters, getOrganizationEntitlements, getSeatUsageMeters } from '@/lib/entitlements';
 import {
@@ -127,6 +133,8 @@ export type ClinicCheckoutIntent = {
 export type PlanBillingState = {
   configured: boolean;
   provider: 'stripe' | 'mercadopago' | null;
+  /** New plan checkouts set up an automatic debit (Mercado Pago subscription). */
+  recurringCheckout: boolean;
   current: {
     planKey: string | null;
     planName: string | null;
@@ -135,6 +143,8 @@ export type PlanBillingState = {
     endsAt: string | null;
     endingSoon: boolean;
     canRenew: boolean;
+    /** Paid by a Mercado Pago subscription with automatic debit. */
+    autoRenew: boolean;
   };
   hasStripeCustomer: boolean;
   canCancel: boolean;
@@ -157,7 +167,7 @@ export async function getPlanBillingState(): Promise<PlanBillingState> {
     listPublicAddonsCatalog(),
     supabase
       .from('organization_subscriptions')
-      .select('status, trial_ends_at, ends_at, plans!inner(key, name)')
+      .select('status, trial_ends_at, ends_at, metadata, plans!inner(key, name)')
       .eq('organization_id', session.organizationId)
       .in('status', ['trialing', 'active', 'past_due'])
       .is('cancelled_at', null)
@@ -186,6 +196,10 @@ export async function getPlanBillingState(): Promise<PlanBillingState> {
     trialEndsAt: subRes.data?.trial_ends_at ?? null,
     endsAt: subRes.data?.ends_at ?? null,
   });
+  const subMetadata = subRes.data?.metadata as Record<string, unknown> | null | undefined;
+  const autoRenew =
+    typeof subMetadata?.mercadopago_preapproval_id === 'string' &&
+    Boolean(subMetadata.mercadopago_preapproval_id);
   const owned = new Map(
     (addonsRes.data ?? []).map((row) => [
       row.addon_key,
@@ -213,6 +227,7 @@ export async function getPlanBillingState(): Promise<PlanBillingState> {
   return {
     configured: billingConfigured(),
     provider: resolveBillingProvider(),
+    recurringCheckout: resolveBillingProvider() === 'mercadopago' && mercadoPagoRecurringEnabled(),
     current: {
       planKey: planRow?.key ?? null,
       planName: planRow?.name ?? null,
@@ -220,11 +235,14 @@ export async function getPlanBillingState(): Promise<PlanBillingState> {
       trialEndsAt: subRes.data?.trial_ends_at ?? null,
       endsAt: subRes.data?.ends_at ?? null,
       endingSoon: isPeriodEndingSoon({ endsAt: subRes.data?.ends_at ?? null }),
-      canRenew: canRenewOwnPlan({
-        planKey: planRow?.key ?? null,
-        status,
-        endsAt: subRes.data?.ends_at ?? null,
-      }),
+      canRenew:
+        !autoRenew &&
+        canRenewOwnPlan({
+          planKey: planRow?.key ?? null,
+          status,
+          endsAt: subRes.data?.ends_at ?? null,
+        }),
+      autoRenew,
     },
     hasStripeCustomer: customerRes.data?.provider === 'stripe',
     canCancel: canCancelOwnSubscription({
@@ -346,7 +364,9 @@ export async function startPlanCheckout(formData: FormData): Promise<ActionResul
       createUrl: () =>
         provider === 'stripe'
           ? createStripeCheckoutUrl(checkoutParams)
-          : createMercadoPagoCheckoutUrl(checkoutParams),
+          : mercadoPagoRecurringEnabled()
+            ? createMercadoPagoPreapprovalUrl(checkoutParams)
+            : createMercadoPagoCheckoutUrl(checkoutParams),
     });
     if (result.success) {
       revalidatePath('/configuracion');
@@ -468,6 +488,23 @@ export async function cancelClinicSubscription(): Promise<ActionResult> {
             ? 'El plan legado no se cancela desde la clínica. Pedile a Superadmin.'
             : 'No hay una suscripción activa para cancelar',
       };
+    }
+
+    const session = await requirePermission('org:manage');
+    const preapprovalId = await getCurrentMercadoPagoPreapprovalId(session.organizationId).catch(
+      () => null
+    );
+    if (preapprovalId) {
+      // Stop the automatic debit first, so a failed cancel never leaves the card being charged.
+      try {
+        await cancelMercadoPagoPreapproval(preapprovalId);
+      } catch (error) {
+        console.error('[cancel subscription] mercadopago', error);
+        return {
+          success: false,
+          error: 'No se pudo cancelar el débito automático en Mercado Pago. Probá de nuevo en unos minutos.',
+        };
+      }
     }
 
     const supabase = await createServerClient();

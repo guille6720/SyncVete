@@ -1,9 +1,22 @@
 import { NextResponse } from 'next/server';
-import { parseAddonCheckoutReference, parseCheckoutReference } from '@sincvete/shared';
+import {
+  parseAddonCheckoutReference,
+  parseCheckoutReference,
+  parseRecurringCheckoutReference,
+} from '@sincvete/shared';
 import { claimBillingEvent, finishBillingEvent } from '@/lib/billing/apply';
-import { dispatchMercadoPagoPayment } from '@/lib/billing/dispatch';
+import {
+  dispatchMercadoPagoAuthorizedPayment,
+  dispatchMercadoPagoPayment,
+  dispatchMercadoPagoPreapproval,
+  mercadoPagoSubscriptionResourceForTopic,
+} from '@/lib/billing/dispatch';
 import { verifyMercadoPagoSignature } from '@/lib/billing/crypto';
-import { fetchMercadoPagoPayment } from '@/lib/billing/mercadopago';
+import {
+  fetchMercadoPagoAuthorizedPayment,
+  fetchMercadoPagoPayment,
+  fetchMercadoPagoPreapproval,
+} from '@/lib/billing/mercadopago';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,13 +48,15 @@ async function handleMercadoPagoWebhook(request: Request) {
   }
 
   const type = String(body.type ?? body.topic ?? url.searchParams.get('topic') ?? '');
-  const data = body.data && typeof body.data === 'object' ? (body.data as Record<string, unknown>) : {};
+  const data =
+    body.data && typeof body.data === 'object' ? (body.data as Record<string, unknown>) : {};
   const paymentId =
     firstParam(String(data.id ?? '')) ||
     firstParam(url.searchParams.get('data.id')) ||
     firstParam(url.searchParams.get('id'));
 
-  if (!paymentId || (type && !type.includes('payment'))) {
+  const subscriptionResource = mercadoPagoSubscriptionResourceForTopic(type);
+  if (!paymentId || (!subscriptionResource && type && !type.includes('payment'))) {
     return NextResponse.json({ ok: true, skipped: true });
   }
 
@@ -64,6 +79,10 @@ async function handleMercadoPagoWebhook(request: Request) {
     if (!valid) {
       return NextResponse.json({ error: 'firma inválida' }, { status: 400 });
     }
+  }
+
+  if (subscriptionResource) {
+    return handleSubscriptionNotification({ resource: subscriptionResource, id: paymentId, type });
   }
 
   const payment = await fetchMercadoPagoPayment(paymentId);
@@ -94,5 +113,53 @@ async function handleMercadoPagoWebhook(request: Request) {
     return NextResponse.json({ error: 'no se pudo aplicar el pago' }, { status: 500 });
   }
 
+  return NextResponse.json({ ok: true });
+}
+
+async function handleSubscriptionNotification(params: {
+  resource: 'preapproval' | 'authorized_payment';
+  id: string;
+  type: string;
+}) {
+  let eventId: string;
+  let organizationId: string | null = null;
+  let apply: () => Promise<void>;
+
+  if (params.resource === 'preapproval') {
+    const preapproval = await fetchMercadoPagoPreapproval(params.id);
+    if (!preapproval) {
+      return NextResponse.json({ error: 'suscripción no encontrada' }, { status: 404 });
+    }
+    organizationId =
+      parseRecurringCheckoutReference(preapproval.externalReference)?.organizationId ?? null;
+    eventId = `preapproval:${preapproval.id}:${preapproval.status}:${preapproval.lastModified ?? ''}`;
+    apply = () => dispatchMercadoPagoPreapproval({ preapproval });
+  } else {
+    const authorizedPayment = await fetchMercadoPagoAuthorizedPayment(params.id);
+    if (!authorizedPayment) {
+      return NextResponse.json({ error: 'cobro no encontrado' }, { status: 404 });
+    }
+    eventId = `authorized_payment:${authorizedPayment.id}:${authorizedPayment.status}:${authorizedPayment.paymentStatus ?? ''}`;
+    apply = () => dispatchMercadoPagoAuthorizedPayment({ authorizedPayment });
+  }
+
+  const recorded = await claimBillingEvent({
+    provider: 'mercadopago',
+    eventId,
+    eventType: params.type || params.resource,
+    organizationId,
+    payload: { resource: params.resource, resourceId: params.id, type: params.type },
+  });
+  if (recorded.alreadyApplied) {
+    return NextResponse.json({ ok: true, duplicate: true });
+  }
+
+  try {
+    await apply();
+    await finishBillingEvent(recorded.id);
+  } catch (error) {
+    console.error('[mercadopago webhook]', error);
+    return NextResponse.json({ error: 'no se pudo aplicar la suscripción' }, { status: 500 });
+  }
   return NextResponse.json({ ok: true });
 }

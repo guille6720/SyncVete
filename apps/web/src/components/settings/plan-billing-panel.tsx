@@ -206,8 +206,11 @@ export function PlanBillingPanel({
                 state.current.endingSoon ? 'text-amber-700 dark:text-amber-300' : 'text-muted-foreground'
               }
             >
-              Vigente hasta {new Date(state.current.endsAt).toLocaleDateString('es-AR')}
-              {state.current.endingSoon ? ' · vence pronto, renovalo para no perderlo' : ''}
+              {state.current.autoRenew ? 'Próximo débito automático cerca del ' : 'Vigente hasta '}
+              {new Date(state.current.endsAt).toLocaleDateString('es-AR')}
+              {state.current.endingSoon && !state.current.autoRenew
+                ? ' · vence pronto, renovalo para no perderlo'
+                : ''}
             </span>
           ) : null}
         </CardContent>
@@ -364,6 +367,13 @@ export function PlanBillingPanel({
         <p className="text-sm text-muted-foreground">
           Los pagos todavía no están configurados en este ambiente. Superadmin puede asignar el plan
           mientras tanto.
+        </p>
+      ) : null}
+
+      {state.configured && state.recurringCheckout ? (
+        <p className="text-sm text-muted-foreground">
+          Los planes se pagan con débito automático de Mercado Pago (mensual o anual). Podés cancelarlo
+          cuando quieras desde esta pantalla.
         </p>
       ) : null}
 
