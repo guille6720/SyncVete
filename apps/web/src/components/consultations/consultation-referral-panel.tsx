@@ -17,6 +17,7 @@ import { Textarea } from '@/components/ui/textarea';
 import {
   DEFAULT_APPOINTMENT_DURATION_MINUTES,
   buildLocalSlotsForDate,
+  filterBookableAgendaProfessionals,
   formatDateParam,
   getPreferredSlotDurationMinutes,
   toLocalDateTimeInput,
@@ -43,10 +44,10 @@ export function ConsultationReferralPanel({
 
   const others = useMemo(
     () =>
-      staff.filter(
-        (member) =>
-          agendaMemberKey(member) && agendaMemberKey(member) !== consultation.veterinarian_id
-      ),
+      filterBookableAgendaProfessionals(staff).filter((member) => {
+        const key = agendaMemberKey(member);
+        return Boolean(key) && key !== consultation.veterinarian_id;
+      }),
     [staff, consultation.veterinarian_id]
   );
 
@@ -137,7 +138,7 @@ export function ConsultationReferralPanel({
           </Select>
           {others.length === 0 ? (
             <p className="text-xs text-muted-foreground">
-              No hay otros profesionales con usuario de agenda en la clínica.
+              No hay otros profesionales con ficha activa para derivar.
             </p>
           ) : null}
         </div>

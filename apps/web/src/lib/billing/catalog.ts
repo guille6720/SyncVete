@@ -5,6 +5,7 @@ import {
   isPurchasablePlanKey,
   isSeatFeatureKey,
   parsePlanPricing,
+  repairMojibake,
   type PublicAddonCatalogItem,
   type PublicPlanCatalogItem,
 } from '@sincvete/shared';
@@ -26,13 +27,13 @@ function mapPublicPlans(raw: unknown): PublicPlanCatalogItem[] {
     if (!row || typeof row !== 'object') return [];
     const item = row as Record<string, unknown>;
     const key = typeof item.key === 'string' ? item.key : '';
-    const name = typeof item.name === 'string' ? item.name : '';
+    const name = typeof item.name === 'string' ? repairMojibake(item.name) : '';
     if (!key || !name || !isPurchasablePlanKey(key)) return [];
     return [
       {
         key,
         name,
-        description: typeof item.description === 'string' ? item.description : null,
+        description: typeof item.description === 'string' ? repairMojibake(item.description) : null,
         displayOrder: typeof item.display_order === 'number' ? item.display_order : 0,
         pricing: parsePlanPricing(item.pricing),
       } satisfies PublicPlanCatalogItem,
@@ -57,13 +58,13 @@ function mapPublicAddons(raw: unknown): PublicAddonCatalogItem[] {
     if (!row || typeof row !== 'object') return [];
     const item = row as Record<string, unknown>;
     const key = typeof item.key === 'string' ? item.key : '';
-    const name = typeof item.name === 'string' ? item.name : '';
+    const name = typeof item.name === 'string' ? repairMojibake(item.name) : '';
     if (!key || !name || !isPurchasableAddonKey(key)) return [];
     return [
       {
         key,
         name,
-        description: typeof item.description === 'string' ? item.description : null,
+        description: typeof item.description === 'string' ? repairMojibake(item.description) : null,
         displayOrder: typeof item.display_order === 'number' ? item.display_order : 0,
         pricing: parsePlanPricing(item.pricing),
       } satisfies PublicAddonCatalogItem,

@@ -28,8 +28,12 @@ export {
   parseCheckoutReference,
   encodeAddonCheckoutReference,
   parseAddonCheckoutReference,
+  encodeRecurringCheckoutReference,
+  parseRecurringCheckoutReference,
   isBillingProvider,
 } from './pricing';
+
+export { repairMojibake, repairMojibakeOrNull, looksLikeMojibake } from './text-encoding';
 
 export function isBillingEventAlreadyApplied(appliedAt: string | null | undefined): boolean {
   return Boolean(appliedAt);

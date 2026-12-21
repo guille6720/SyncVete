@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { PLAN_BILLING_HREF, canCheckoutPlan, formatArsAmount, formatBillingEventLabel, formatMeteredUsage, isQuotaNearLimit, canCheckoutAddonOffer, resolveClinicCheckoutReturn, shouldStripClinicCheckoutQuery, type ClinicCheckoutReturnState } from '@sincvete/shared';
 import { usePendingAction } from '@/lib/hooks/use-pending-action';
+import { salesContactHref } from '@/lib/contact';
 
 function statusLabel(status: PlanBillingState['current']['status']) {
   if (status === 'trialing') return 'Trial';
@@ -34,6 +35,7 @@ export function PlanBillingPanel({
   state: PlanBillingState;
   checkoutBanner?: string | null;
 }) {
+  const salesHref = salesContactHref();
   const [message, setMessage] = useState<string | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [pending, run] = usePendingAction();
@@ -87,7 +89,11 @@ export function PlanBillingPanel({
     if (!result) return;
     if (result.success) {
       setConfirmCancel(false);
-      setMessage('Plan cancelado. Podés elegir otro cuando quieras.');
+      setMessage(
+        state.current.endsAt && state.current.status !== 'trialing'
+          ? `Plan cancelado. Seguís teniendo acceso hasta el ${new Date(state.current.endsAt).toLocaleDateString('es-AR')}.`
+          : 'Plan cancelado. Podés elegir otro cuando quieras.'
+      );
       router.refresh();
       return;
     }
@@ -204,8 +210,15 @@ export function PlanBillingPanel({
                 state.current.endingSoon ? 'text-amber-700 dark:text-amber-300' : 'text-muted-foreground'
               }
             >
-              Vigente hasta {new Date(state.current.endsAt).toLocaleDateString('es-AR')}
-              {state.current.endingSoon ? ' · vence pronto, renovalo para no perderlo' : ''}
+              {state.current.cancelAtPeriodEnd
+                ? 'Cancelado · acceso hasta el '
+                : state.current.autoRenew
+                  ? 'Próximo débito automático cerca del '
+                  : 'Vigente hasta '}
+              {new Date(state.current.endsAt).toLocaleDateString('es-AR')}
+              {state.current.endingSoon && !state.current.autoRenew && !state.current.cancelAtPeriodEnd
+                ? ' · vence pronto, renovalo para no perderlo'
+                : ''}
             </span>
           ) : null}
         </CardContent>
@@ -365,6 +378,13 @@ export function PlanBillingPanel({
         </p>
       ) : null}
 
+      {state.configured && state.recurringCheckout ? (
+        <p className="text-sm text-muted-foreground">
+          Los planes se pagan con débito automático de Mercado Pago (mensual o anual). Podés cancelarlo
+          cuando quieras desde esta pantalla y seguís usando el plan hasta el fin del período pago.
+        </p>
+      ) : null}
+
       <div id="planes-disponibles" className="grid gap-4 md:grid-cols-2">
         {state.plans.map((plan) => {
           const current = state.current.planKey === plan.key;
@@ -407,7 +427,15 @@ export function PlanBillingPanel({
                 </ul>
                 {seatBlock ? <p className="text-amber-700 dark:text-amber-300">{seatBlock}</p> : null}
                 {plan.pricing.cta === 'contact' || !canCheckoutPlan(plan.pricing) ? (
-                  <p className="text-muted-foreground">Escribinos para Enterprise.</p>
+                  salesHref ? (
+                    <Button type="button" size="sm" variant="outline" asChild>
+                      <a href={salesHref} target="_blank" rel="noopener noreferrer">
+                        Hablar con ventas
+                      </a>
+                    </Button>
+                  ) : (
+                    <p className="text-muted-foreground">Escribinos para Enterprise.</p>
+                  )
                 ) : (
                   <div className="flex flex-wrap gap-2">
                     <Button
@@ -460,8 +488,10 @@ export function PlanBillingPanel({
           <CardHeader>
             <CardTitle>Cancelar plan</CardTitle>
             <CardDescription>
-              El acceso se corta al cancelar. Los datos de la clínica no se borran. Legacy no se cancela
-              desde acá.
+              {state.current.status === 'trialing'
+                ? 'El trial termina al cancelar.'
+                : 'Se corta el débito automático y mantenés el acceso hasta el fin del período pago.'}{' '}
+              Los datos de la clínica no se borran. Legacy no se cancela desde acá.
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap items-center gap-2">
@@ -474,7 +504,7 @@ export function PlanBillingPanel({
                   disabled={pending}
                   onClick={() => void cancelPlan()}
                 >
-                  Sí, cancelar ahora
+                  Sí, cancelar plan
                 </Button>
                 <Button
                   type="button"

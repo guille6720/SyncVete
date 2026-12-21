@@ -47,6 +47,25 @@ export async function middleware(request: NextRequest) {
 
   let supabaseResponse = NextResponse.next({ request });
 
+  // Redirects and 401s must not discard Supabase's refreshed/deleted cookies.
+  // Copy only auth response state, not Next's internal middleware headers.
+  function copyAuthResponseState(response: NextResponse) {
+    for (const cookie of supabaseResponse.cookies.getAll()) {
+      response.cookies.set(cookie);
+    }
+    for (const name of ['Cache-Control', 'Expires', 'Pragma']) {
+      const value = supabaseResponse.headers.get(name);
+      if (value !== null) response.headers.set(name, value);
+    }
+    return response;
+  }
+
+  function authRedirect(url: URL) {
+    const response = copyAuthResponseState(NextResponse.redirect(url));
+    response.headers.set('Cache-Control', 'private, no-store, max-age=0');
+    return response;
+  }
+
   const supabase = createServerClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
@@ -55,12 +74,21 @@ export async function middleware(request: NextRequest) {
         getAll() {
           return request.cookies.getAll();
         },
-        setAll(cookiesToSet: { name: string; value: string; options: CookieOptions }[]) {
+        setAll(
+          cookiesToSet: { name: string; value: string; options: CookieOptions }[],
+          headersToSet
+        ) {
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-          supabaseResponse = NextResponse.next({ request });
+          supabaseResponse = copyAuthResponseState(NextResponse.next({ request }));
           cookiesToSet.forEach(({ name, value, options }) =>
             supabaseResponse.cookies.set(name, value, options)
           );
+          for (const [name, value] of Object.entries(headersToSet ?? {})) {
+            supabaseResponse.headers.set(name, value);
+          }
+          if (cookiesToSet.length > 0) {
+            supabaseResponse.headers.set('Cache-Control', 'private, no-store, max-age=0');
+          }
         },
       },
     }
@@ -80,7 +108,7 @@ export async function middleware(request: NextRequest) {
   if (recoveryPath) {
     const url = request.nextUrl.clone();
     url.pathname = recoveryPath;
-    return NextResponse.redirect(url);
+    return authRedirect(url);
   }
 
   const isPublicRoute =
@@ -95,15 +123,17 @@ export async function middleware(request: NextRequest) {
 
   if (!user && !isPublicRoute) {
     if (pathname === '/api/historia-clinica/pdf') {
-      return NextResponse.json(
-        { error: 'Iniciá sesión para descargar la historia clínica' },
-        { status: 401, headers: { 'Cache-Control': 'private, no-store, max-age=0' } }
+      return copyAuthResponseState(
+        NextResponse.json(
+          { error: 'Iniciá sesión para descargar la historia clínica' },
+          { status: 401, headers: { 'Cache-Control': 'private, no-store, max-age=0' } }
+        )
       );
     }
     const url = request.nextUrl.clone();
     url.pathname = '/login';
     url.searchParams.set('redirectTo', pathname);
-    return NextResponse.redirect(url);
+    return authRedirect(url);
   }
 
   if (user && (pathname === '/login' || pathname === '/register')) {
@@ -114,11 +144,11 @@ export async function middleware(request: NextRequest) {
       url.pathname = '/portal/activar';
       const token = parsed.searchParams.get('token');
       url.search = token ? `?token=${encodeURIComponent(token)}` : '';
-      return NextResponse.redirect(url);
+      return authRedirect(url);
     }
     url.pathname = '/home';
     url.search = '';
-    return NextResponse.redirect(url);
+    return authRedirect(url);
   }
 
   // Landing pública: no redirigir usuarios logueados fuera de /

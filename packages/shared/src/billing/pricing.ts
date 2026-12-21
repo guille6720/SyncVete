@@ -4,6 +4,7 @@ import {
   isAddonKey,
   type CommercialPlanKey,
 } from '../constants/features';
+import { repairMojibake } from './text-encoding';
 
 export const BILLING_PROVIDERS = ['stripe', 'mercadopago'] as const;
 export type BillingProvider = (typeof BILLING_PROVIDERS)[number];
@@ -76,7 +77,9 @@ function asCta(value: unknown): PublicPlanCta {
 
 function asHighlights(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
-  return value.filter((item): item is string => typeof item === 'string' && item.trim() !== '');
+  return value
+    .filter((item): item is string => typeof item === 'string' && item.trim() !== '')
+    .map(repairMojibake);
 }
 
 export function parsePlanPricing(raw: unknown): PlanPricing {
@@ -140,6 +143,24 @@ export function parseCheckoutReference(raw: string | null | undefined): {
   if (!isPurchasablePlanKey(planKey)) return null;
   const resolvedInterval: BillingInterval = interval === 'annual' ? 'annual' : 'monthly';
   return { organizationId, planKey, interval: resolvedInterval };
+}
+
+/** Reference for Mercado Pago recurring subscriptions (preapproval). Never parsed as a one-time checkout. */
+export function encodeRecurringCheckoutReference(params: {
+  organizationId: string;
+  planKey: string;
+  interval: BillingInterval;
+}): string {
+  return `${encodeCheckoutReference(params)}:recurring`;
+}
+
+export function parseRecurringCheckoutReference(raw: string | null | undefined): {
+  organizationId: string;
+  planKey: string;
+  interval: BillingInterval;
+} | null {
+  if (!raw || !raw.endsWith(':recurring')) return null;
+  return parseCheckoutReference(raw.slice(0, -':recurring'.length));
 }
 
 export function encodeAddonCheckoutReference(params: {

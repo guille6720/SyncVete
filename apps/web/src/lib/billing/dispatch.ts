@@ -4,6 +4,7 @@ import {
   mercadoPagoPaymentIdFromBillingPayload,
   parseAddonCheckoutReference,
   parseCheckoutReference,
+  parseRecurringCheckoutReference,
   refundCheckoutTargetFromMetadata,
   shouldReleaseCheckoutIntent,
   shouldReversePaidGrant,
@@ -14,17 +15,27 @@ import {
 import {
   applyPaidAddon,
   applyPaidPlan,
+  attachMercadoPagoPreapproval,
   attachPaidGrantProviderIds,
+  cancelPlanAtPeriodEnd,
   extendPaidPlanPeriod,
   findOrganizationIdByStripeCustomer,
   finishBillingEvent,
+  getCurrentMercadoPagoPreapprovalId,
   lookupPaidGrantFromProviderIds,
   releaseCheckoutIntents,
   reversePaidGrant,
   setPaidSubscriptionStatus,
   upsertBillingCustomer,
 } from '@/lib/billing/apply';
-import { fetchMercadoPagoPayment } from '@/lib/billing/mercadopago';
+import {
+  cancelMercadoPagoPreapproval,
+  fetchMercadoPagoAuthorizedPayment,
+  fetchMercadoPagoPayment,
+  fetchMercadoPagoPreapproval,
+  type MercadoPagoAuthorizedPayment,
+  type MercadoPagoPreapproval,
+} from '@/lib/billing/mercadopago';
 
 type StripeObject = {
   id?: string;
@@ -65,7 +76,7 @@ export async function dispatchStripeBillingEvent(event: StoredStripeBillingEvent
     throw new Error('evento inválido');
   }
 
-    const metadata = asMetadata(object.metadata);
+  const metadata = asMetadata(object.metadata);
   const rawReference = stripeCheckoutReferenceFromObject({
     metadata,
     clientReferenceId: object.client_reference_id ?? null,
@@ -185,8 +196,11 @@ export async function dispatchStripeBillingEvent(event: StoredStripeBillingEvent
       organizationId ??
       metadataTarget?.organizationId ??
       (await findOrganizationIdByStripeCustomer(stripeId(object.customer)));
-    let kind: 'plan' | 'addon' | null =
-      addonRef ? 'addon' : planRef ? 'plan' : metadataTarget?.kind ?? null;
+    let kind: 'plan' | 'addon' | null = addonRef
+      ? 'addon'
+      : planRef
+        ? 'plan'
+        : (metadataTarget?.kind ?? null);
     let targetKey =
       addonRef?.addonKey ??
       planRef?.planKey ??
@@ -305,6 +319,9 @@ export async function dispatchMercadoPagoPayment(params: {
     payerId: string | null;
   };
 }): Promise<void> {
+  // Charges of recurring subscriptions are applied from their preapproval notifications.
+  if (parseRecurringCheckoutReference(params.payment.externalReference)) return;
+
   const addonRef = parseAddonCheckoutReference(params.payment.externalReference);
   const planRef = addonRef ? null : parseCheckoutReference(params.payment.externalReference);
   const organizationId = addonRef?.organizationId ?? planRef?.organizationId ?? null;
@@ -381,6 +398,9 @@ export async function replayClaimedBillingEvent(params: {
     const event = stripeEventFromBillingPayload(params.payload);
     if (!event) throw new Error('payload de Stripe inválido');
     await dispatchStripeBillingEvent(event);
+  } else if (params.provider === 'mercadopago' && mercadoPagoResourceFromPayload(params.payload)) {
+    const resource = mercadoPagoResourceFromPayload(params.payload)!;
+    await dispatchMercadoPagoResource(resource);
   } else if (params.provider === 'mercadopago') {
     const paymentId = mercadoPagoPaymentIdFromBillingPayload(params.payload);
     if (!paymentId) throw new Error('payload de Mercado Pago inválido');
@@ -391,4 +411,170 @@ export async function replayClaimedBillingEvent(params: {
     throw new Error('proveedor desconocido');
   }
   await finishBillingEvent(params.eventRowId);
+}
+
+export type MercadoPagoSubscriptionResource = {
+  resource: 'preapproval' | 'authorized_payment';
+  id: string;
+};
+
+export function mercadoPagoResourceFromPayload(
+  payload: unknown
+): MercadoPagoSubscriptionResource | null {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
+  const row = payload as Record<string, unknown>;
+  const resource = row.resource;
+  const id = row.resourceId;
+  if (
+    (resource === 'preapproval' || resource === 'authorized_payment') &&
+    typeof id === 'string' &&
+    id
+  ) {
+    return { resource, id };
+  }
+  return null;
+}
+
+/** Maps a Mercado Pago notification topic to a subscription resource, or null for one-time payments. */
+export function mercadoPagoSubscriptionResourceForTopic(
+  topic: string
+): MercadoPagoSubscriptionResource['resource'] | null {
+  const value = topic.toLowerCase();
+  if (value.includes('authorized_payment')) return 'authorized_payment';
+  if (value.includes('preapproval') && !value.includes('preapproval_plan')) return 'preapproval';
+  return null;
+}
+
+export async function dispatchMercadoPagoResource(
+  resource: MercadoPagoSubscriptionResource
+): Promise<void> {
+  if (resource.resource === 'preapproval') {
+    const preapproval = await fetchMercadoPagoPreapproval(resource.id);
+    if (!preapproval) throw new Error('suscripción no encontrada');
+    await dispatchMercadoPagoPreapproval({ preapproval });
+    return;
+  }
+  const authorizedPayment = await fetchMercadoPagoAuthorizedPayment(resource.id);
+  if (!authorizedPayment) throw new Error('cobro no encontrado');
+  await dispatchMercadoPagoAuthorizedPayment({ authorizedPayment });
+}
+
+export async function dispatchMercadoPagoPreapproval(params: {
+  preapproval: MercadoPagoPreapproval;
+}): Promise<void> {
+  const { preapproval } = params;
+  const ref = parseRecurringCheckoutReference(preapproval.externalReference);
+  if (!ref) return;
+  const status = preapproval.status.toLowerCase();
+  const current = await getCurrentMercadoPagoPreapprovalId(ref.organizationId);
+
+  if (status === 'authorized') {
+    if (current === preapproval.id) {
+      await setPaidSubscriptionStatus({
+        organizationId: ref.organizationId,
+        status: 'active',
+        provider: 'mercadopago',
+        externalId: preapproval.id,
+      });
+      return;
+    }
+    await applyPaidPlan({
+      organizationId: ref.organizationId,
+      planKey: ref.planKey,
+      provider: 'mercadopago',
+      externalId: preapproval.id,
+      interval: ref.interval,
+    });
+    await attachMercadoPagoPreapproval({
+      organizationId: ref.organizationId,
+      preapprovalId: preapproval.id,
+    });
+    if (preapproval.payerId) {
+      await upsertBillingCustomer({
+        organizationId: ref.organizationId,
+        provider: 'mercadopago',
+        customerId: preapproval.payerId,
+        email: preapproval.payerEmail,
+      });
+    }
+    if (current && current !== preapproval.id) {
+      // Plan change: stop charging the previous subscription.
+      try {
+        await cancelMercadoPagoPreapproval(current);
+      } catch (error) {
+        console.error('[mercadopago] no se pudo cancelar la suscripción anterior', current, error);
+      }
+    }
+    return;
+  }
+
+  if (current !== preapproval.id) {
+    if (status === 'cancelled') {
+      await releaseCheckoutIntents({
+        organizationId: ref.organizationId,
+        kind: 'plan',
+        targetKey: ref.planKey,
+      });
+    }
+    return;
+  }
+
+  if (status === 'paused') {
+    await setPaidSubscriptionStatus({
+      organizationId: ref.organizationId,
+      status: 'past_due',
+      provider: 'mercadopago',
+      externalId: preapproval.id,
+    });
+  } else if (status === 'cancelled') {
+    await cancelPlanAtPeriodEnd({
+      organizationId: ref.organizationId,
+      provider: 'mercadopago',
+      externalId: preapproval.id,
+    });
+  }
+}
+
+export async function dispatchMercadoPagoAuthorizedPayment(params: {
+  authorizedPayment: MercadoPagoAuthorizedPayment;
+}): Promise<void> {
+  const { authorizedPayment } = params;
+  if (!authorizedPayment.preapprovalId) return;
+  const preapproval = await fetchMercadoPagoPreapproval(authorizedPayment.preapprovalId);
+  if (!preapproval) throw new Error('suscripción no encontrada');
+  const ref = parseRecurringCheckoutReference(preapproval.externalReference);
+  if (!ref) return;
+
+  const current = await getCurrentMercadoPagoPreapprovalId(ref.organizationId);
+  if (current !== preapproval.id) {
+    // Not (yet) the subscription paying the current plan: the preapproval notification applies it.
+    if (
+      !current &&
+      preapproval.status.toLowerCase() === 'authorized' &&
+      authorizedPayment.paymentStatus === 'approved'
+    ) {
+      await dispatchMercadoPagoPreapproval({ preapproval });
+    }
+    return;
+  }
+
+  const paymentStatus = (authorizedPayment.paymentStatus ?? '').toLowerCase();
+  if (paymentStatus === 'approved') {
+    await extendPaidPlanPeriod({
+      organizationId: ref.organizationId,
+      interval: ref.interval,
+      provider: 'mercadopago',
+      externalId: preapproval.id,
+    });
+  } else if (
+    paymentStatus === 'rejected' ||
+    authorizedPayment.status.toLowerCase() === 'recycling'
+  ) {
+    await setPaidSubscriptionStatus({
+      organizationId: ref.organizationId,
+      status: 'past_due',
+      provider: 'mercadopago',
+      externalId: preapproval.id,
+    });
+  }
 }
