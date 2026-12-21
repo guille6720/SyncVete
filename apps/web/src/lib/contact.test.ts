@@ -30,3 +30,11 @@ describe('contact channels', () => {
     expect(getContactChannels({ NEXT_PUBLIC_CONTACT_EMAIL: 'no-es-email' }).email).toBeNull();
   });
 });
+
+describe('default contact channels', () => {
+  it('uses the official SyncVete channels when the environment is empty', () => {
+    const channels = getContactChannels();
+    expect(channels.email).toBe('soporte@opusorg.com');
+    expect(channels.whatsappNumber).toBe('5491154248796');
+  });
+});

@@ -1,5 +1,5 @@
 /**
- * Public sales and support channels, set per environment:
+ * Public sales and support channels (defaults below), overridable per environment:
  * - NEXT_PUBLIC_CONTACT_EMAIL: e.g. hola@syncvete.com
  * - NEXT_PUBLIC_CONTACT_WHATSAPP: international number, digits only or with + and spaces (e.g. +54 9 11 1234-5678)
  */
@@ -19,10 +19,15 @@ function cleanWhatsapp(value: string | undefined): string | null {
   return digits.length >= 8 && digits.length <= 15 ? digits : null;
 }
 
+/** Official SyncVete channels, used when the environment does not override them. */
+export const DEFAULT_CONTACT_EMAIL = 'soporte@opusorg.com';
+export const DEFAULT_CONTACT_WHATSAPP = '5491154248796';
+
 export function getContactChannels(
   env: Record<string, string | undefined> = {
-    NEXT_PUBLIC_CONTACT_EMAIL: process.env.NEXT_PUBLIC_CONTACT_EMAIL,
-    NEXT_PUBLIC_CONTACT_WHATSAPP: process.env.NEXT_PUBLIC_CONTACT_WHATSAPP,
+    NEXT_PUBLIC_CONTACT_EMAIL: process.env.NEXT_PUBLIC_CONTACT_EMAIL || DEFAULT_CONTACT_EMAIL,
+    NEXT_PUBLIC_CONTACT_WHATSAPP:
+      process.env.NEXT_PUBLIC_CONTACT_WHATSAPP || DEFAULT_CONTACT_WHATSAPP,
   }
 ): ContactChannels {
   return {
