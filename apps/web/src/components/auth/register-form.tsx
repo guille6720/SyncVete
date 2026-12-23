@@ -8,10 +8,22 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { slugify } from '@sincvete/shared';
+import { measureEvent } from '@/lib/measurement';
 import { BrandLogo } from '@/components/brand/syncvete-logo';
 
+/** El alta exitosa llega como redirección al panel: se registra antes de dejar la página pública. */
+async function signUpAndMeasure(...args: Parameters<typeof signUp>) {
+  try {
+    return await signUp(...args);
+  } catch (error) {
+    const digest = error instanceof Error && 'digest' in error ? String(error.digest) : '';
+    if (digest.startsWith('NEXT_REDIRECT')) measureEvent('alta_prueba');
+    throw error;
+  }
+}
+
 export function RegisterForm() {
-  const [state, formAction, pending] = useActionState(signUp, null);
+  const [state, formAction, pending] = useActionState(signUpAndMeasure, null);
   const [orgName, setOrgName] = useState('');
   const [slug, setSlug] = useState('');
   const [slugTouched, setSlugTouched] = useState(false);
