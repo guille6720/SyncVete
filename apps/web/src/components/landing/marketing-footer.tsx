@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { CookiePreferencesButton } from '@/components/landing/measurement-consent';
 import { APP_NAME } from '@sincvete/shared';
 import { BrandLogo } from '@/components/brand/syncvete-logo';
 import {
@@ -123,6 +124,9 @@ export function MarketingFooter() {
                 <Link href="/legal" className="hover:text-white">
                   Todas las políticas
                 </Link>
+              </li>
+              <li>
+                <CookiePreferencesButton className="hover:text-white" />
               </li>
             </ul>
           </div>
