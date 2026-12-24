@@ -1,8 +1,9 @@
 import type { NextConfig } from 'next';
 import path from 'node:path';
 
-/** Flujo de Google Analytics de opusorg.com y sus subdominios. Es público: se ve en el navegador. */
+/** Medición de opusorg.com y sus subdominios. Los identificadores son públicos: se ven en el navegador. */
 const PRODUCTION_GA_MEASUREMENT_ID = 'G-VC5MZ2BH77';
+const PRODUCTION_META_PIXEL_ID = '1477027701067096';
 
 const nextConfig: NextConfig = {
   outputFileTracingRoot: path.resolve(__dirname, '../..'),
@@ -21,6 +22,9 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_GA_MEASUREMENT_ID:
       process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID ||
       (process.env.VERCEL_ENV === 'production' ? PRODUCTION_GA_MEASUREMENT_ID : ''),
+    NEXT_PUBLIC_META_PIXEL_ID:
+      process.env.NEXT_PUBLIC_META_PIXEL_ID ||
+      (process.env.VERCEL_ENV === 'production' ? PRODUCTION_META_PIXEL_ID : ''),
   },
   experimental: {
     serverActions: {
