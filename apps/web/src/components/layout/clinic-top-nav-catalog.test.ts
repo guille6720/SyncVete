@@ -16,6 +16,7 @@ describe('clinic-top-nav-catalog', () => {
     expect(CLINIC_TOP_NAV_MENUS.map((menu) => menu.label)).toEqual([
       'Inicio',
       'Clínica',
+      'SENASA',
       'Pacientes',
       'Agenda',
       'Internación',
@@ -58,5 +59,21 @@ describe('clinic-top-nav-catalog', () => {
     );
     expect(withTopNavActiveState(base, '/vacunacion').find((m) => m.id === 'agenda')?.active).toBe(true);
     expect(withTopNavActiveState(base, '/dashboard').find((m) => m.id === 'inicio')?.active).toBe(true);
+  });
+
+  it('shows SENASA only to clinical readers and highlights it alone', () => {
+    const build = (permissions: string[]) =>
+      buildClinicTopNav({
+        entitledHrefs: null,
+        showMySettlementsNav: false,
+        permissions,
+        isEntitled: () => true,
+      });
+    expect(build(['patients:read']).some((menu) => menu.id === 'senasa')).toBe(false);
+    expect(
+      withTopNavActiveState(build(['clinical:read']), '/farmacia/senasa')
+        .filter((menu) => menu.active)
+        .map((menu) => menu.id)
+    ).toEqual(['senasa']);
   });
 });

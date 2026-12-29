@@ -24,6 +24,7 @@ import {
   GraduationCap,
   ScrollText,
   Settings,
+  ShieldCheck,
   Sparkles,
   Stethoscope,
   Syringe,
@@ -62,6 +63,13 @@ export const CLINIC_SIDEBAR_NAV_ITEMS: ClinicSidebarNavItem[] = [
   { label: 'Laboratorio', href: '/laboratorio', icon: FlaskConical, groupId: 'clinical' },
   { label: 'Imágenes', href: '/imagenes', icon: Images, groupId: 'clinical' },
   { label: 'Farmacia', href: '/farmacia', icon: Pill, groupId: 'clinical' },
+  {
+    label: 'SENASA',
+    href: '/farmacia/senasa',
+    icon: ShieldCheck,
+    groupId: 'clinical',
+    requiresPermission: 'clinical:read',
+  },
   { label: 'IA clínica', href: '/ia-clinica', icon: Sparkles, groupId: 'clinical' },
 
   { label: 'Tutores', href: '/tutores', icon: Users, groupId: 'patients' },

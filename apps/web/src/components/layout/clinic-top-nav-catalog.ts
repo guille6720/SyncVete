@@ -18,6 +18,7 @@ import {
 export type ClinicTopNavMenuId =
   | 'inicio'
   | 'clinical'
+  | 'senasa'
   | 'patients'
   | 'agenda'
   | 'hospitalization'
@@ -35,6 +36,7 @@ export type ClinicTopNavMenuDef =
 export const CLINIC_TOP_NAV_MENUS: readonly ClinicTopNavMenuDef[] = [
   { id: 'inicio', label: 'Inicio', kind: 'link', href: '/dashboard' },
   { id: 'clinical', label: 'Clínica', kind: 'hub', groupId: 'clinical' },
+  { id: 'senasa', label: 'SENASA', kind: 'link', href: '/farmacia/senasa' },
   { id: 'patients', label: 'Pacientes', kind: 'hub', groupId: 'patients' },
   { id: 'agenda', label: 'Agenda', kind: 'hub', groupId: 'agenda' },
   { id: 'hospitalization', label: 'Internación', kind: 'hub', groupId: 'hospitalization' },
@@ -66,10 +68,14 @@ export function buildClinicTopNav(opts: {
   const { groups } = groupClinicSidebarNavItems(visible);
   const byGroup = new Map(groups.map((entry) => [entry.group.id, entry.items]));
   const menus: ClinicTopNavResolvedMenu[] = [];
+  // Un acceso directo propio no debe marcar también activo a su grupo.
+  const directHrefs = new Set<string>(
+    CLINIC_TOP_NAV_MENUS.flatMap((menu) => (menu.kind === 'link' ? [menu.href] : []))
+  );
 
   for (const menu of CLINIC_TOP_NAV_MENUS) {
     if (menu.kind === 'link') {
-      if (!opts.isEntitled(menu.href)) continue;
+      if (!visible.some((item) => item.href === menu.href)) continue;
       menus.push({ id: menu.id, label: menu.label, href: menu.href, active: false });
       continue;
     }
@@ -82,7 +88,7 @@ export function buildClinicTopNav(opts: {
       href: getSidebarGroupDestination(menu.groupId, items, getModuleHubPath),
       active: false,
       groupId: menu.groupId,
-      childHrefs: items.map((item) => item.href),
+      childHrefs: items.map((item) => item.href).filter((href) => !directHrefs.has(href)),
     });
   }
 

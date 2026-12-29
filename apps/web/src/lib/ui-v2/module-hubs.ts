@@ -39,6 +39,7 @@ export const MODULE_ITEM_BLURB: Record<string, string> = {
   '/laboratorio': 'Órdenes y resultados',
   '/imagenes': 'Estudios e imágenes',
   '/farmacia': 'Recetas y dispensa',
+  '/farmacia/senasa': 'Recetas y stock por declarar',
   '/ia-clinica': 'Asistencia con IA',
   '/tutores': 'Dueños y contactos',
   '/pacientes': 'Fichas y búsqueda',
