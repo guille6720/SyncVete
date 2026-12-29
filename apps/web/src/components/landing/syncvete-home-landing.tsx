@@ -132,6 +132,54 @@ export function SyncVeteHomeLanding({
 
       <LandingPhotoStrip />
 
+      {/* SENASA promo video */}
+      <section id="senasa" className="scroll-mt-24 border-t border-[var(--land-line)] py-20 md:py-28">
+        <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 sm:px-6 lg:grid-cols-2">
+          <div>
+            <p className="text-sm font-medium tracking-wide text-[var(--land-accent)]">
+              Nuevo · SENASA
+            </p>
+            <h2 className="mt-3 font-display text-3xl font-semibold tracking-tight md:text-4xl">
+              Tus recetas, listas para SENASA.
+            </h2>
+            <p className="mt-4 max-w-xl text-[var(--land-muted)]">
+              Preparación para la Resolución 654/2026: {APP_NAME} te avisa qué datos faltan en
+              cada receta, descuenta el stock con su lote y te arma el texto para cargarlo en
+              SIGTRAZAVET con tu clave fiscal.
+            </p>
+            <p className="mt-4 text-sm text-[var(--land-muted)]">
+              Incluido en los planes Pro y Premium y en la prueba gratis. {APP_NAME} no envía datos
+              a SENASA.
+            </p>
+            <div className="mt-8">
+              <Button
+                size="lg"
+                className="h-12 rounded-none bg-[var(--land-accent)] px-7 text-base font-semibold text-white hover:bg-[var(--land-ink)]"
+                asChild
+              >
+                <Link href="/register">
+                  Probalo 10 días gratis
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </Button>
+            </div>
+          </div>
+          <div className="flex justify-center">
+            <video
+              className="aspect-[9/16] w-full max-w-[340px] bg-black shadow-xl"
+              src="/landing/syncvete-senasa.mp4"
+              poster="/landing/syncvete-senasa-poster.jpg"
+              controls
+              muted
+              playsInline
+              loop
+              preload="none"
+              aria-label={`Video: recetas listas para SENASA con ${APP_NAME}`}
+            />
+          </div>
+        </div>
+      </section>
+
       {/* Why */}
       <section id="por-que" className="scroll-mt-24 border-t border-[var(--land-line)] py-20 md:py-28">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
