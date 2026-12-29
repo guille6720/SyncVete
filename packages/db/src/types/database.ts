@@ -1250,6 +1250,10 @@ export interface Database {
           prescribed_at: string;
           dispensed_at: string | null;
           voided_at: string | null;
+          senasa_mode: 'botiquin' | 'rve' | 'no_aplica' | null;
+          senasa_cuve: string | null;
+          senasa_declared_at: string | null;
+          senasa_declared_by: string | null;
           import_batch_id: string | null;
           source_system: string | null;
           source_record_id: string | null;
@@ -1279,6 +1283,10 @@ export interface Database {
           prescribed_at?: string;
           dispensed_at?: string | null;
           voided_at?: string | null;
+          senasa_mode?: 'botiquin' | 'rve' | 'no_aplica' | null;
+          senasa_cuve?: string | null;
+          senasa_declared_at?: string | null;
+          senasa_declared_by?: string | null;
           import_batch_id?: string | null;
           source_system?: string | null;
           source_record_id?: string | null;
@@ -1308,6 +1316,10 @@ export interface Database {
           prescribed_at?: string;
           dispensed_at?: string | null;
           voided_at?: string | null;
+          senasa_mode?: 'botiquin' | 'rve' | 'no_aplica' | null;
+          senasa_cuve?: string | null;
+          senasa_declared_at?: string | null;
+          senasa_declared_by?: string | null;
           import_batch_id?: string | null;
           source_system?: string | null;
           source_record_id?: string | null;
@@ -1349,6 +1361,9 @@ export interface Database {
           route: PrescriptionRoute;
           quantity: number;
           instructions: string | null;
+          presentation: string | null;
+          lot_number: string | null;
+          expires_at: string | null;
           sort_order: number;
           created_at: string;
           updated_at: string;
@@ -1366,6 +1381,9 @@ export interface Database {
           route?: PrescriptionRoute;
           quantity?: number;
           instructions?: string | null;
+          presentation?: string | null;
+          lot_number?: string | null;
+          expires_at?: string | null;
           sort_order?: number;
           created_at?: string;
           updated_at?: string;
@@ -1383,6 +1401,9 @@ export interface Database {
           route?: PrescriptionRoute;
           quantity?: number;
           instructions?: string | null;
+          presentation?: string | null;
+          lot_number?: string | null;
+          expires_at?: string | null;
           sort_order?: number;
           created_at?: string;
           updated_at?: string;
@@ -3954,6 +3975,8 @@ export interface Database {
           expires_at: string | null;
           reason: string | null;
           performed_by: string | null;
+          senasa_declared_at: string | null;
+          senasa_declared_by: string | null;
           created_at: string;
           updated_at: string;
           deleted_at: string | null;
@@ -3971,6 +3994,8 @@ export interface Database {
           expires_at?: string | null;
           reason?: string | null;
           performed_by?: string | null;
+          senasa_declared_at?: string | null;
+          senasa_declared_by?: string | null;
           created_at?: string;
           updated_at?: string;
           deleted_at?: string | null;
@@ -3988,6 +4013,8 @@ export interface Database {
           expires_at?: string | null;
           reason?: string | null;
           performed_by?: string | null;
+          senasa_declared_at?: string | null;
+          senasa_declared_by?: string | null;
           created_at?: string;
           updated_at?: string;
           deleted_at?: string | null;
@@ -7088,6 +7115,36 @@ export interface Database {
           p_prescription_id: string;
         };
         Returns: Json;
+      };
+      save_prescription_senasa: {
+        Args: {
+          p_prescription_id: string;
+          p_mode: string;
+          p_items?: Json;
+        };
+        Returns: undefined;
+      };
+      register_prescription_in_history: {
+        Args: {
+          p_prescription_id: string;
+          p_detail: string;
+        };
+        Returns: string;
+      };
+      set_prescription_senasa_declared: {
+        Args: {
+          p_prescription_id: string;
+          p_declared: boolean;
+          p_cuve?: string | null;
+        };
+        Returns: undefined;
+      };
+      set_inventory_movement_senasa_declared: {
+        Args: {
+          p_movement_id: string;
+          p_declared: boolean;
+        };
+        Returns: undefined;
       };
       void_prescription: {
         Args: {

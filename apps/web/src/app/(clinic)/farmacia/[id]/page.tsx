@@ -4,8 +4,10 @@ import {
   canReadSettlementSourceClaims,
   getSettlementClaimForSource,
 } from '@/actions/professional-settlements';
+import { getPrescriptionSenasa } from '@/actions/senasa';
 import { buildSettlementDetailBasePath } from '@sincvete/shared';
 import { PrescriptionDetail } from '@/components/pharmacy/prescription-detail';
+import { PrescriptionSenasaCard } from '@/components/pharmacy/prescription-senasa-card';
 import { resolveListHref } from '@/lib/list-return';
 
 interface FarmaciaDetailPageProps {
@@ -22,8 +24,9 @@ export default async function FarmaciaDetailPage({
 
   const { id } = await params;
   const query = await searchParams;
-  const [data, canWrite, settlementAccess] = await Promise.all([
+  const [data, senasa, canWrite, settlementAccess] = await Promise.all([
     getPrescription(id),
+    getPrescriptionSenasa(id),
     canManagePharmacy(),
     canReadSettlementSourceClaims(),
   ]);
@@ -37,13 +40,23 @@ export default async function FarmaciaDetailPage({
   const settlementDetailBasePath = buildSettlementDetailBasePath(settlementAccess);
 
   return (
-    <PrescriptionDetail
-      prescription={data.prescription}
-      items={data.items}
-      canWrite={canWrite}
-      settlementClaim={settlementClaim}
-      settlementDetailBasePath={settlementDetailBasePath}
-      listHref={resolveListHref('/farmacia', query.return)}
-    />
+    <div className="space-y-4">
+      <PrescriptionDetail
+        prescription={data.prescription}
+        items={data.items}
+        canWrite={canWrite}
+        settlementClaim={settlementClaim}
+        settlementDetailBasePath={settlementDetailBasePath}
+        listHref={resolveListHref('/farmacia', query.return)}
+      />
+      {senasa && (
+        <PrescriptionSenasaCard
+          prescription={data.prescription}
+          items={data.items}
+          data={senasa}
+          canWrite={canWrite}
+        />
+      )}
+    </div>
   );
 }

@@ -60,6 +60,7 @@ const NAV_ITEMS = [
   { label: 'Inventario', href: '/inventario', icon: Package, keywords: 'stock farmacia productos insumos' },
   { label: 'Compras', href: '/compras', icon: ShoppingCart, keywords: 'compra proveedor prestador stock reponer entrada vacuna precio' },
   { label: 'Farmacia', href: '/farmacia', icon: Pill, keywords: 'receta recetar medicamento dispensar' },
+  { label: 'Pendientes SENASA', href: '/farmacia/senasa', icon: Pill, keywords: 'senasa sigtrazavet receta electronica rve botiquin' },
   { label: 'Facturación', href: '/facturacion', icon: Receipt, keywords: 'factura cobro caja pagos' },
   { label: 'Caja', href: '/caja', icon: Banknote, keywords: 'caja turno efectivo cierre cobros' },
   {
