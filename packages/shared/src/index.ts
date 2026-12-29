@@ -137,6 +137,7 @@ export * from './utils/whatsapp';
 export * from './utils/reminders';
 export * from './utils/clinical-ai';
 export * from './utils/pharmacy';
+export * from './utils/senasa';
 export * from './utils/cash';
 export * from './utils/images';
 export * from './utils/notifications';

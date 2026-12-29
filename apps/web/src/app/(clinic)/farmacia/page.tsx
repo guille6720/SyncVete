@@ -1,9 +1,11 @@
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { listActivePrescriptions, listPrescriptions } from '@/actions/pharmacy';
 import { getUserBranches } from '@/actions/settings';
 import { PrescriptionsBoard } from '@/components/pharmacy/prescriptions-board';
 import { PrescriptionsHistory } from '@/components/pharmacy/prescriptions-history';
+import { Button } from '@/components/ui/button';
 import { buildListQuery } from '@/lib/list-return';
 import { getSessionContext } from '@/lib/session';
 import { PRESCRIPTION_STATUSES, type PrescriptionStatus } from '@sincvete/shared';
@@ -44,12 +46,17 @@ export default async function FarmaciaPage({ searchParams }: FarmaciaPageProps) 
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Farmacia</h1>
-        <p className="text-muted-foreground">
-          Recetas, dispensación y descuento de stock
-          {branchName ? ` · ${branchName}` : ''}
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Farmacia</h1>
+          <p className="text-muted-foreground">
+            Recetas, dispensación y descuento de stock
+            {branchName ? ` · ${branchName}` : ''}
+          </p>
+        </div>
+        <Button variant="outline" asChild>
+          <Link href="/farmacia/senasa">Pendientes SENASA</Link>
+        </Button>
       </div>
 
       <PrescriptionsBoard
